@@ -18,7 +18,7 @@ macOS 26 移除启动台（Launchpad）后的全屏应用网格替代品。启�
 
 ## 截图
 
-![L-Grid 全屏应用网格](docs/screenshots/grid.png)
+![L-Grid 全屏应用网格](docs/screenshots/grid.jpg)
 
 <p align="center">
   <img src="docs/screenshots/settings.png" width="520" alt="L-Grid 设置">

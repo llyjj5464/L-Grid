@@ -16,6 +16,14 @@ macOS 26 移除启动台（Launchpad）后的全屏应用网格替代品。启�
 - 右键打开、在访达中显示、隐藏、移到废纸篓、重命名、解散文件夹。
 - 布局变更立即原子落盘；新装 / 卸载应用自动同步到网格。
 
+## 截图
+
+![L-Grid 全屏应用网格](docs/screenshots/grid.png)
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" width="520" alt="L-Grid 设置">
+</p>
+
 ## 构建与运行
 
 要求 macOS 14+、Swift 6（Command Line Tools 即可）：

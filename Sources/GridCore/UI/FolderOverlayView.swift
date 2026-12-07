@@ -29,7 +29,8 @@ struct FolderOverlayView: View {
                         .foregroundStyle(.white.opacity(0.75))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
-                        .gridGlass(in: Capsule(), interactive: true)
+                        // interactive 玻璃会截掉按钮第一下点击，保持纯装饰
+                        .gridGlass(in: Capsule())
                 }
 
                 let members = viewModel.members(of: folder)

@@ -418,18 +418,36 @@ final class GridViewModel: ObservableObject {
     }
 
     /// 移到废纸篓（卸载）。
-    func uninstall(_ app: AppInfo) {
-        do {
-            try FileManager.default.trashItem(at: URL(fileURLWithPath: app.path), resultingItemURL: nil)
-        } catch {
-            // 移入废纸篓失败：布局保持原样，图标不丢位置；在访达中显示，让用户手动处理。
-            // 不能用 NSWorkspace.open——对 .app 是「启动」而不是「在访达中显示」。
-            revealInFinder(app)
-            return
+    /// `trashItem` 是同步磁盘操作且可能阻塞数秒，必须放后台线程（红线：主线程零磁盘 IO）。
+    /// 失败时（常见于 /Applications 下需要管理员权限的 app）把错误透传给 `onFailure`，
+    /// 由调用方给出显式反馈——不能静默，否则用户体感就是「点了没反应」。
+    func uninstall(_ app: AppInfo, onFailure: (@MainActor (Error) -> Void)? = nil) {
+        let url = URL(fileURLWithPath: app.path)
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            } catch {
+                await self?.uninstallFailed(app, error: error, onFailure: onFailure)
+                return
+            }
+            await self?.uninstallSucceeded(app)
         }
+    }
+
+    private func uninstallSucceeded(_ app: AppInfo) {
+        // 布局保持原子落盘；图标从网格移除后 reScan 对齐。
         layout = LayoutMutations.removeApp(app.path, from: layout)
         persist()
         reload()
+    }
+
+    private func uninstallFailed(_ app: AppInfo, error: Error, onFailure: (@MainActor (Error) -> Void)?) {
+        // 布局保持原样，图标不丢位置。
+        if let onFailure {
+            onFailure(error)
+        } else {
+            revealInFinder(app)
+        }
     }
 
     func hide(_ app: AppInfo) {

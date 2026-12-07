@@ -38,13 +38,44 @@ struct GridMetrics {
 /// 系统「减弱动态效果」开启时直切。
 @MainActor
 final class GridOverlayState: ObservableObject {
+    /// 面板内确认浮层的内容。用浮层而不是 NSAlert：面板层级压过菜单栏，独立弹窗会被
+    /// 压在面板下面且 runModal 独吞事件（表现就是「卡死」）；浮层在面板自己的视图树里，
+    /// 不存在窗口层级问题。
+    struct Confirmation {
+        enum Kind {
+            case trash(AppInfo)
+            case trashFailed(AppInfo, reason: String)
+            case rename(Folder, currentTitle: String)
+        }
+        let kind: Kind
+    }
+
     @Published var openFolder: Folder?
+    @Published var confirmation: Confirmation?
 
     func open(_ folder: Folder) {
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             openFolder = folder
         } else {
             withAnimation(.easeOut(duration: 0.18)) { openFolder = folder }
+        }
+    }
+
+    func dismissConfirmation() {
+        setConfirmation(nil)
+    }
+
+    func showConfirmation(_ kind: Confirmation.Kind) {
+        setConfirmation(Confirmation(kind: kind))
+    }
+
+    private func setConfirmation(_ value: Confirmation?) {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            confirmation = value
+        } else if value != nil {
+            withAnimation(.easeOut(duration: 0.15)) { confirmation = value }
+        } else {
+            withAnimation(.easeIn(duration: 0.12)) { confirmation = value }
         }
     }
 
@@ -109,6 +140,17 @@ struct GridRootView: View {
                 .transition(.opacity)
                 .zIndex(1)
             }
+
+            if let confirmation = overlayState.confirmation {
+                ConfirmOverlayView(
+                    confirmation: confirmation,
+                    viewModel: viewModel,
+                    overlayState: overlayState,
+                    onClosePanel: onClose
+                )
+                .transition(.opacity)
+                .zIndex(2)
+            }
         }
         .onAppear { searchFocused = true }
         .onReceive(NotificationCenter.default.publisher(for: .gridPanelDidShow)) { _ in
@@ -117,6 +159,7 @@ struct GridRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .gridPanelDidHide)) { _ in
             viewModel.clearSearch()
             overlayState.openFolder = nil
+            overlayState.confirmation = nil
         }
     }
 
@@ -133,7 +176,7 @@ struct GridRootView: View {
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(.white.opacity(0.86))
                 .frame(width: 38, height: 38)
-                .gridGlass(in: Circle(), interactive: true)
+                .gridGlass(in: Circle())
         }
         .buttonStyle(.plain)
         .help("设置")
@@ -391,7 +434,7 @@ struct GridRootView: View {
             case "hide":
                 viewModel.hide(app)
             case "trash":
-                confirmTrash(app)
+                overlayState.showConfirmation(.trash(app))
             default:
                 break
             }
@@ -400,7 +443,7 @@ struct GridRootView: View {
             case "open":
                 overlayState.open(folder)
             case "rename":
-                promptRename(folder)
+                overlayState.showConfirmation(.rename(folder, currentTitle: viewModel.folderTitle(folder)))
             case "dissolve":
                 viewModel.dissolveFolder(folder.id)
             case "locate":
@@ -409,31 +452,6 @@ struct GridRootView: View {
                 break
             }
         }
-    }
-
-    private func confirmTrash(_ app: AppInfo) {
-        let alert = NSAlert()
-        alert.messageText = "将“\(app.name)”移到废纸篓？"
-        alert.informativeText = "应用会被移到废纸篓，你可以从废纸篓中还原。"
-        alert.addButton(withTitle: "移到废纸篓")
-        alert.addButton(withTitle: "取消")
-        alert.alertStyle = .warning
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        viewModel.uninstall(app)
-    }
-
-    private func promptRename(_ folder: Folder) {
-        let alert = NSAlert()
-        alert.messageText = "重命名文件夹"
-        let field = NSTextField(string: viewModel.folderTitle(folder))
-        field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
-        alert.accessoryView = field
-        alert.addButton(withTitle: "保存")
-        alert.addButton(withTitle: "取消")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { return }
-        viewModel.renameFolder(folder.id, to: title)
     }
 
     // MARK: - 页码
@@ -479,11 +497,11 @@ extension View {
     @MainActor
     func gridGlass<S: Shape>(
         in shape: S,
-        tint: Color = .white.opacity(0.05),
-        interactive: Bool = false
+        tint: Color = .white.opacity(0.05)
     ) -> AnyView {
         if #available(macOS 26.0, *) {
-            return AnyView(glassEffect(Glass.regular.tint(tint).interactive(interactive), in: shape))
+            // 不用 interactive 玻璃：它自带手势追踪，会吞掉按钮的第一下点击
+            return AnyView(glassEffect(Glass.regular.tint(tint), in: shape))
         }
         return AnyView(self.background(.ultraThinMaterial).clipShape(shape))
     }

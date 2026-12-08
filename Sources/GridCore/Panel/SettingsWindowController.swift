@@ -20,7 +20,8 @@ final class SettingsWindowController {
     private func makeWindow() -> NSWindow {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 520, height: 700),
-            styleMask: [.titled, .closable, .miniaturizable],
+            // 设置窗口按 HIG 置灰最小化按钮：⌘, 呼出很快，不需要留在 Dock。
+            styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )

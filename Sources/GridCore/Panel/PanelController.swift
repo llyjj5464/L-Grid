@@ -7,18 +7,11 @@ import SwiftUI
 /// 负责创建/显示/隐藏全屏面板。网格视图常驻复用，呼出只播动画不重建（规避 Launchie 的坑）。
 @MainActor
 final class PanelController {
-    /// 面板内关闭手势的 magnify 累计阈值（magnify 事件单位）。
-    nonisolated static let pinchThreshold: Double = 0.12
-
-    /// 两次 magnify 事件间隔超过该秒数视为「新手势」，重新累计。
-    nonisolated static let pinchGestureTimeout: Double = 0.25
-
     private let viewModel: GridViewModel
     private let settings: AppSettings
     private var panel: GridPanel?
     private var keyMonitor: Any?
     private var scrollMonitor: Any?
-    private var magnifyMonitor: Any?
     private var screenObserver: NSObjectProtocol?
     private var scrollAccumulator: CGFloat = 0
     /// 本次滚轮/滑动手势锁定的主轴（横向双指滑动或纵向滚轮）。
@@ -28,8 +21,6 @@ final class PanelController {
     /// 横向跟手滑动的速度估计（点/秒），手势结束时交给沉降逻辑。
     private var panVelocity: CGFloat = 0
     private var lastPanTimestamp: TimeInterval = 0
-    private var pinchAccumulator: Double = 0
-    private var lastPinchTimestamp: TimeInterval = 0
     /// 淡出的世代号：淡出进行中再次呼出时，旧回调作废（否则会把刚打开的面板关掉并清空搜索词）。
     private var hideGeneration = 0
 
@@ -188,14 +179,6 @@ final class PanelController {
             return self.handleScroll(event) ? nil : event
         }
 
-        // 面板打开时全局监听收不到自己的事件，必须用 local monitor 才能「捏合关闭」。
-        magnifyMonitor = NSEvent.addLocalMonitorForEvents(matching: .magnify) { [weak self] event in
-            MainActor.assumeIsolated {
-                self?.handlePinchToClose(event)
-            }
-            return event
-        }
-
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
@@ -211,14 +194,11 @@ final class PanelController {
     private func removeMonitors() {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
-        if let magnifyMonitor { NSEvent.removeMonitor(magnifyMonitor) }
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
         keyMonitor = nil
         scrollMonitor = nil
-        magnifyMonitor = nil
         screenObserver = nil
         resetScrollGesture()
-        pinchAccumulator = 0
     }
 
     /// 翻页快捷键。搜索时有输入框焦点，方向键让给文本框。
@@ -246,18 +226,6 @@ final class PanelController {
         default:
             return false
         }
-    }
-
-    /// 面板打开时的捏合关闭：与全局手势同一阈值，累计到达后关闭一次。
-    private func handlePinchToClose(_ event: NSEvent) {
-        if event.timestamp - lastPinchTimestamp > PanelController.pinchGestureTimeout {
-            pinchAccumulator = 0
-        }
-        lastPinchTimestamp = event.timestamp
-        pinchAccumulator += abs(Double(event.magnification))
-        guard pinchAccumulator >= PanelController.pinchThreshold else { return }
-        pinchAccumulator = 0
-        hide()
     }
 
     /// 翻页手势的主轴。

@@ -26,7 +26,7 @@ struct FolderOverlayView: View {
                     Button("返回") { onClose() }
                         .buttonStyle(.plain)
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.75))
+                        .panelWhite(0.75)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
                         // interactive 玻璃会截掉按钮第一下点击，保持纯装饰
@@ -36,7 +36,7 @@ struct FolderOverlayView: View {
                 let members = viewModel.members(of: folder)
                 if members.isEmpty {
                     Text("文件夹是空的")
-                        .foregroundStyle(.white.opacity(0.7))
+                        .panelWhite(0.7)
                         .padding(.vertical, 40)
                 } else {
                     LazyVGrid(columns: columns, spacing: 22) {
@@ -45,7 +45,7 @@ struct FolderOverlayView: View {
                                 AppIconView(app: app, size: 72)
                                 Text(app.name)
                                     .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.92))
+                                    .panelWhite(0.92)
                                     .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
                                     .lineLimit(1)
                                     .truncationMode(.middle)

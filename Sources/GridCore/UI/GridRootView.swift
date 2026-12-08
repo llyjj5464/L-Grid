@@ -174,7 +174,7 @@ struct GridRootView: View {
         } label: {
             Image(systemName: "gearshape")
                 .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(.white.opacity(0.86))
+                .panelWhite(0.86)
                 .frame(width: 38, height: 38)
                 .gridGlass(in: Circle())
         }
@@ -189,7 +189,7 @@ struct GridRootView: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.white.opacity(0.55))
+                .panelWhite(0.55)
             TextField("搜索应用、拼音或缩写", text: $viewModel.query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 17))
@@ -201,7 +201,7 @@ struct GridRootView: View {
                     viewModel.clearSearch()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.white.opacity(0.55))
+                        .panelWhite(0.55)
                 }
                 .buttonStyle(.plain)
             }
@@ -252,10 +252,13 @@ struct GridRootView: View {
                         Text("没有匹配的应用")
                             .font(.system(size: 15, weight: .medium))
                     }
-                    .foregroundStyle(.white.opacity(0.76))
+                    .panelWhite(0.76)
                     .padding(.horizontal, 26)
                     .padding(.vertical, 20)
-                    .gridGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    // 内容层不用玻璃（materials.md：Liquid Glass 属于功能控件层），
+                    // 实底 + 低透明白即可，还省掉一层背景折射。
+                    .background(.white.opacity(0.08),
+                                in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
             }
         }
@@ -294,10 +297,11 @@ struct GridRootView: View {
                 .font(.system(size: 15, weight: .medium))
                 .multilineTextAlignment(.center)
         }
-        .foregroundStyle(.white.opacity(0.76))
+        .panelWhite(0.76)
         .padding(.horizontal, 30)
         .padding(.vertical, 24)
-        .gridGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(.white.opacity(0.08),
+                    in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     /// 条带中的一页。
@@ -462,7 +466,8 @@ struct GridRootView: View {
                 HStack(spacing: 7) {
                     ForEach(0..<viewModel.pageCount, id: \.self) { index in
                         Capsule()
-                            .fill(index == viewModel.currentPage ? Color.white : Color.white.opacity(0.34))
+                            // 0.34 在深色玻璃上约 2.6:1，低于非文本控件 3:1 的感知门槛，提到 0.5。
+                            .fill(index == viewModel.currentPage ? Color.white : Color.white.opacity(0.5))
                             .frame(width: index == viewModel.currentPage ? 20 : 7, height: 7)
                             .contentShape(Rectangle().inset(by: -6))
                             .onTapGesture { viewModel.turnPage(to: index) }
@@ -477,7 +482,7 @@ struct GridRootView: View {
             Text(hintText)
                 .font(.system(size: 11, weight: .medium))
                 // 全屏对比度最低的文字提到 0.72，浅色壁纸下也能读清
-                .foregroundStyle(.white.opacity(0.72))
+                .panelWhite(0.72)
         }
         .frame(height: 48)
     }
@@ -493,7 +498,25 @@ struct GridRootView: View {
     }
 }
 
+/// 面板固定暗色，文字层级用白色透明度表达。系统「增强对比度」开启时整体提亮一档：
+/// 最低的两档（0.42 路径文字约 4.0:1、0.34 页码点约 2.6:1）会跌破 WCAG AA，
+/// 提亮 0.2 后到 0.62 / 0.54，重新过线。
+/// 用 NSWorkspace 读而不用 @Environment：CLT 工具链缺 SwiftUI 宏插件，@Environment 不可用；
+/// 代价是面板打开期间切换该设置不即时生效，下次呼出生效，可接受。
+struct PanelWhiteModifier: ViewModifier {
+    let opacity: Double
+
+    func body(content: Content) -> some View {
+        let boosted = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        return content.foregroundStyle(.white.opacity(boosted ? min(1.0, opacity + 0.2) : opacity))
+    }
+}
+
 extension View {
+    func panelWhite(_ opacity: Double) -> some View {
+        modifier(PanelWhiteModifier(opacity: opacity))
+    }
+
     @MainActor
     func gridGlass<S: Shape>(
         in shape: S,

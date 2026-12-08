@@ -263,14 +263,15 @@ struct ConfirmOverlayView: View {
             VStack(spacing: 10) {
                 Text("应用会被移到废纸篓，你可以从废纸篓中还原。需要管理员权限的应用可能失败。")
                     .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.74))
+                    .panelWhite(0.74)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
                 // 删除是不可逆操作，把实际路径摆出来让用户核对。
                 Text(app.path)
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.42))
+                    // 0.42 约 4.0:1，低于 11pt 文本的 4.5:1 下限；这条路径是给用户核对删除对象的，提到 0.55。
+                    .panelWhite(0.55)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(app.path)
@@ -280,7 +281,7 @@ struct ConfirmOverlayView: View {
             VStack(spacing: 12) {
                 Text(reason)
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.62))
+                    .panelWhite(0.62)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -297,7 +298,7 @@ struct ConfirmOverlayView: View {
 
                 Text("该应用可能需要管理员权限才能删除。可以改在访达中显示，手动拖入废纸篓。")
                     .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.74))
+                    .panelWhite(0.74)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -311,7 +312,7 @@ struct ConfirmOverlayView: View {
         HStack(spacing: 10) {
             Image(systemName: "textformat")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.white.opacity(0.5))
+                .panelWhite(0.5)
             TextField("文件夹名称", text: $draft.text)
                 .textFieldStyle(.plain)
                 .font(.system(size: 15))
